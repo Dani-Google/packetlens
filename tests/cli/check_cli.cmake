@@ -2,6 +2,7 @@
 #
 # Required: PROGRAM, INPUT, EXPECTED_EXIT, EXPECTED_STDERR (a regular expression)
 # Optional: EXPECTED_STDOUT_FILE. Without it, stdout must be empty.
+#           WRITE_STDOUT_TO sends stdout to a file instead of checking it.
 
 foreach(name PROGRAM INPUT EXPECTED_EXIT EXPECTED_STDERR)
     if(NOT DEFINED ${name})
@@ -9,10 +10,17 @@ foreach(name PROGRAM INPUT EXPECTED_EXIT EXPECTED_STDERR)
     endif()
 endforeach()
 
+set(stdout "")
+if(DEFINED WRITE_STDOUT_TO)
+    set(stdout_option OUTPUT_FILE "${WRITE_STDOUT_TO}")
+else()
+    set(stdout_option OUTPUT_VARIABLE stdout)
+endif()
+
 execute_process(
     COMMAND "${PROGRAM}" --read "${INPUT}"
     RESULT_VARIABLE exit_code
-    OUTPUT_VARIABLE stdout
+    ${stdout_option}
     ERROR_VARIABLE stderr
 )
 

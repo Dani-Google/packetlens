@@ -2,8 +2,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <ostream>
 #include <sstream>
 #include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,6 +45,14 @@ RawFrame ethernet(std::size_t size) {
     frame.data.at(13) = 0xb5;
     return frame;
 }
+
+// Rejects every character, like a full disk with no buffering.
+class FailingWrite : public std::streambuf {};
+
+// Accepts text but fails when flushed, like a full disk behind a buffer.
+class FailingFlush : public std::stringbuf {
+    int sync() override { return -1; }
+};
 
 std::string line(std::size_t size) {
     return "00:00:00.000000 Ethernet, ethertype 0x88b5, captured "
@@ -99,4 +109,20 @@ TEST_CASE("process leaves opening and closing to the caller", "[process]") {
     process(source, out, 0);
     CHECK(source.opens == 0);
     CHECK(source.closes == 0);
+}
+
+TEST_CASE("process stops at the first failed write", "[process]") {
+    FakeSource source({ethernet(20), ethernet(21)});
+    FailingWrite buffer;
+    std::ostream out(&buffer);
+    CHECK_THROWS_AS(process(source, out, 0), std::runtime_error);
+    CHECK(source.reads == 1);
+}
+
+TEST_CASE("process reports output that cannot be flushed", "[process]") {
+    FakeSource source({ethernet(20)});
+    FailingFlush buffer;
+    std::ostream out(&buffer);
+    CHECK_THROWS_AS(process(source, out, 0), std::runtime_error);
+    CHECK(source.reads == 2);
 }

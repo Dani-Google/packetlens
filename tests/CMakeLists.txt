@@ -40,3 +40,13 @@ add_test(NAME cli.read_missing_file
         "-DEXPECTED_STDERR=^error: .*missing\\.pcap"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cli/check_cli.cmake
 )
+# /dev/full accepts no data, like a full disk.
+add_test(NAME cli.full_disk
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:packetlens>
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/sample_udp.pcap
+        -DWRITE_STDOUT_TO=/dev/full
+        -DEXPECTED_EXIT=1
+        "-DEXPECTED_STDERR=^error: failed to write output"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cli/check_cli.cmake
+)
