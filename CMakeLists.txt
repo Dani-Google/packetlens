@@ -10,31 +10,28 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/external/fmt/CMakeLists.txt")
 endif()
 add_subdirectory(external/fmt EXCLUDE_FROM_ALL)
 
-add_executable(packetlens 
-    src/main.cpp
-    src/packetlens/cli/cli.cpp
+set(PACKETLENS_WARNINGS -Wall -Wextra -Wpedantic)
+
+# Everything except main.cpp, shared by the program and the tests.
+add_library(packetlens_core STATIC
     src/packetlens/application.cpp
-    src/packetlens/capture/socket_source.cpp
-    src/packetlens/decode/decoder.cpp
     src/packetlens/capture/pcap_source.cpp
+    src/packetlens/capture/socket_source.cpp
+    src/packetlens/cli/cli.cpp
+    src/packetlens/decode/decoder.cpp
     src/packetlens/output/text_formatter.cpp
 )
+target_include_directories(packetlens_core PUBLIC ${PROJECT_SOURCE_DIR}/include)
+# PRIVATE: no public header includes fmt.
+target_link_libraries(packetlens_core PRIVATE fmt::fmt)
+target_compile_options(packetlens_core PRIVATE ${PACKETLENS_WARNINGS})
 
-target_link_libraries(packetlens PRIVATE fmt::fmt)
-
-target_include_directories(packetlens PRIVATE
-    ${PROJECT_SOURCE_DIR}/include
-)
-
+add_executable(packetlens src/main.cpp)
+target_link_libraries(packetlens PRIVATE packetlens_core)
 target_compile_definitions(packetlens PRIVATE
     PACKETLENS_VERSION="${PROJECT_VERSION}"
 )
-
-target_compile_options(packetlens PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-)
+target_compile_options(packetlens PRIVATE ${PACKETLENS_WARNINGS})
 
 include(CTest)
 if(BUILD_TESTING)
