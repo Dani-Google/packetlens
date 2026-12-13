@@ -1,0 +1,102 @@
+#include <packetlens/process.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+using packetlens::PacketSource;
+using packetlens::RawFrame;
+using packetlens::process;
+
+namespace {
+// Returns the given frames in order and counts how it is used.
+class FakeSource : public PacketSource {
+public:
+    std::vector<RawFrame> frames;
+    std::size_t throw_on_read = 0; // 1 is the first read, 0 means never.
+    std::size_t reads = 0;
+    std::size_t opens = 0;
+    std::size_t closes = 0;
+
+    explicit FakeSource(std::vector<RawFrame> input) : frames(std::move(input)) {}
+
+    void open() override { ++opens; }
+    void close() override { ++closes; }
+    bool receive(RawFrame& frame) override {
+        ++reads;
+        if (reads == throw_on_read) { throw std::runtime_error("read failed"); }
+        if (reads > frames.size()) { return false; }
+        frame = frames[reads - 1];
+        return true;
+    }
+};
+
+// An Ethernet frame with an unknown EtherType. The size identifies it in the output.
+RawFrame ethernet(std::size_t size) {
+    RawFrame frame;
+    frame.data.resize(size);
+    frame.data.at(12) = 0x88;
+    frame.data.at(13) = 0xb5;
+    return frame;
+}
+
+std::string line(std::size_t size) {
+    return "00:00:00.000000 Ethernet, ethertype 0x88b5, captured "
+        + std::to_string(size) + " bytes\n";
+}
+}
+
+TEST_CASE("process writes nothing for an empty source", "[process]") {
+    FakeSource source({});
+    std::ostringstream out;
+    CHECK(process(source, out, 0) == 0);
+    CHECK(out.str().empty());
+    CHECK(source.reads == 1);
+}
+
+TEST_CASE("process does not read past the limit", "[process]") {
+    FakeSource source({ethernet(20), ethernet(21), ethernet(22)});
+    std::ostringstream out;
+    CHECK(process(source, out, 2) == 2);
+    CHECK(out.str() == line(20) + line(21));
+    CHECK(source.reads == 2);
+}
+
+TEST_CASE("process without a limit reads until end of input", "[process]") {
+    FakeSource source({ethernet(20), ethernet(21), ethernet(22)});
+    std::ostringstream out;
+    CHECK(process(source, out, 0) == 3);
+    CHECK(out.str() == line(20) + line(21) + line(22));
+    CHECK(source.reads == 4);
+}
+
+TEST_CASE("process counts frames that cannot be decoded toward the limit", "[process]") {
+    RawFrame too_short;
+    too_short.data.resize(10);
+    FakeSource source({too_short, ethernet(20)});
+    std::ostringstream out;
+    CHECK(process(source, out, 1) == 1);
+    CHECK(out.str() == "00:00:00.000000 [incomplete Ethernet header], captured 10 bytes\n");
+    CHECK(source.reads == 1);
+}
+
+TEST_CASE("process passes on source errors and keeps earlier output", "[process]") {
+    FakeSource source({ethernet(20), ethernet(21)});
+    source.throw_on_read = 2;
+    std::ostringstream out;
+    CHECK_THROWS_AS(process(source, out, 0), std::runtime_error);
+    CHECK(out.str() == line(20));
+    CHECK(source.reads == 2);
+}
+
+TEST_CASE("process leaves opening and closing to the caller", "[process]") {
+    FakeSource source({ethernet(20)});
+    std::ostringstream out;
+    process(source, out, 0);
+    CHECK(source.opens == 0);
+    CHECK(source.closes == 0);
+}

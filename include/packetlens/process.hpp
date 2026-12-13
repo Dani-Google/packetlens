@@ -1,0 +1,22 @@
+#ifndef PROCESS_HPP
+#define PROCESS_HPP
+
+#include <packetlens/capture/packet_source.hpp>
+
+#include <cstddef>
+#include <iosfwd>
+
+namespace packetlens {
+    /**
+     * @brief Reads frames from a source and writes one line of text for each.
+     *
+     * The caller opens and closes the source. Exceptions from the source are
+     * passed on, and lines written before them stay in the output.
+     *
+     * @param limit Stop after this many frames; 0 means no limit
+     * @return Number of processed frames, including those that could not be decoded
+     */
+    std::size_t process(PacketSource& source, std::ostream& out, std::size_t limit);
+}
+
+#endif
