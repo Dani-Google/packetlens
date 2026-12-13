@@ -28,3 +28,22 @@ target_link_options(socket_source_tests PRIVATE
     -Wl,--wrap=setsockopt -Wl,--wrap=recv -Wl,--wrap=close
 )
 catch_discover_tests(socket_source_tests)
+
+# End-to-end checks of the packetlens program itself.
+add_test(NAME cli.read_pcap
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:packetlens>
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/sample_udp.pcap
+        -DEXPECTED_EXIT=0
+        -DEXPECTED_STDOUT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/sample_udp.expected.txt
+        -DEXPECTED_STDERR=^$
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cli/check_cli.cmake
+)
+add_test(NAME cli.read_missing_file
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:packetlens>
+        -DINPUT=${CMAKE_CURRENT_BINARY_DIR}/missing.pcap
+        -DEXPECTED_EXIT=1
+        "-DEXPECTED_STDERR=^error: .*missing\\.pcap"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cli/check_cli.cmake
+)
