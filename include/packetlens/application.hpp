@@ -2,24 +2,13 @@
 #define APPLICATION_HPP
 
 #include <packetlens/cli/cli_options.hpp>
-#include <packetlens/decode/decoder.hpp>
-#include <packetlens/decode/decoded_packet.hpp>
-#include <packetlens/capture/packet_source.hpp>
-#include <packetlens/capture/socket_source.hpp>
-#include <packetlens/capture/pcap_source.hpp>
-
-#include <memory>
 
 namespace packetlens {
     /**
-     * @brief Main application orchestrator for packet processing
+     * @brief Chooses the packet source and runs the processing loop on it
      */
     class Application{
-        std::unique_ptr<PacketSource> source_;
-        std::unique_ptr<Decoder> decoder_;
     public:
-        Application() = default;
-
         /**
          * @param options Parsed command-line options
          * @return Exit code (0 for success, non-zero for errors)
